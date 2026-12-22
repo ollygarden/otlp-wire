@@ -7,8 +7,8 @@ commit, and pull-request expectations.
 
 ## Development commands
 
-Use Go 1.27.3 or newer to match the module directive and iterator APIs. CI
-pins Go 1.27.3.
+Use Go 1.27.5 or newer to match the module directive and iterator APIs. CI
+pins Go 1.27.5.
 
 ```bash
 go mod tidy

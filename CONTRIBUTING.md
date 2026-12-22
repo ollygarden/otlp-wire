@@ -10,7 +10,7 @@ guardrails, testing patterns, and change-specific validation matrix.
 
 ## Set up and validate
 
-Use Go 1.27.3 or newer. CI pins Go 1.27.3.
+Use Go 1.27.5 or newer. CI pins Go 1.27.5.
 
 ```bash
 go test -v -race ./...
