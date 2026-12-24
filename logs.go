@@ -195,7 +195,7 @@ func (r LogRecord) FieldsSeq(yield func(LogRecordField, error) bool) {
 // the positive OTLP severity ranges. Use Severity to read both severity fields
 // from one walk.
 func (r LogRecord) SeverityNumber() (int32, error) {
-	number, _, err := parseLogRecordSeverity([]byte(r), true)
+	number, _, err := parseLogRecordSeverity([]byte(r), true, nil)
 	return number, err
 }
 
@@ -208,7 +208,7 @@ func (r LogRecord) SeverityNumber() (int32, error) {
 // the whole LogRecord, so an early severity_text cannot conceal corruption
 // that follows it. Use Severity to read both severity fields from one walk.
 func (r LogRecord) SeverityText() ([]byte, error) {
-	_, text, err := parseLogRecordSeverity([]byte(r), true)
+	_, text, err := parseLogRecordSeverity([]byte(r), true, nil)
 	return text, err
 }
 
@@ -221,7 +221,7 @@ func (r LogRecord) SeverityText() ([]byte, error) {
 // These are the raw wire fields. Classifying them into severity bands, and
 // deciding which one wins when they disagree, stay consumer policy.
 func (r LogRecord) Severity() (int32, []byte, error) {
-	return parseLogRecordSeverity([]byte(r), true)
+	return parseLogRecordSeverity([]byte(r), true, nil)
 }
 
 // SeverityFields returns severity_number (field 2) and severity_text (field 3)
@@ -232,7 +232,20 @@ func (r LogRecord) Severity() (int32, []byte, error) {
 // Repeated severity fields resolve to the last occurrence. The returned text
 // has the same aliasing, nil, empty, and capacity contracts as SeverityText.
 func (r LogRecord) SeverityFields() (int32, []byte, error) {
-	return parseLogRecordSeverity([]byte(r), false)
+	return parseLogRecordSeverity([]byte(r), false, nil)
+}
+
+// SeverityAndTimestamps returns SeverityFields plus time_unix_nano and
+// observed_time_unix_nano in one pass. Each absent timestamp is zero, and
+// repeated scalars take their final value. Validation and text aliasing match
+// SeverityFields. On error all values are zero or nil.
+func (r LogRecord) SeverityAndTimestamps() (number int32, text []byte, event, observed uint64, err error) {
+	var times logTimestamps
+	number, text, err = parseLogRecordSeverity(r, false, &times)
+	if err != nil {
+		return 0, nil, 0, 0, err
+	}
+	return number, text, times.event, times.observed, nil
 }
 
 // countLogRecords counts the number of log records in an OTLP
@@ -256,11 +269,13 @@ func countInScopeLogs(data []byte) (int, error) {
 	return countOccurrences(data, 2)
 }
 
+type logTimestamps struct{ event, observed uint64 }
+
 // parseLogRecordSeverity walks every known top-level LogRecord field while
 // extracting severity_number and severity_text with protobuf last-value-wins
 // scalar semantics. validateNested additionally validates body and attribute
 // contents for the strict severity accessors.
-func parseLogRecordSeverity(data []byte, validateNested bool) (int32, []byte, error) {
+func parseLogRecordSeverity(data []byte, validateNested bool, times *logTimestamps) (int32, []byte, error) {
 	pos := 0
 	var number int32
 	var text []byte
@@ -277,9 +292,16 @@ func parseLogRecordSeverity(data []byte, validateNested bool) (int32, []byte, er
 			if wireType != protowire.Fixed64Type {
 				return 0, nil, errors.New("wrong wire type for log record timestamp")
 			}
-			_, n := protowire.ConsumeFixed64(data[pos:])
+			timestamp, n := protowire.ConsumeFixed64(data[pos:])
 			if n < 0 {
 				return 0, nil, errors.New("invalid fixed64 in log record timestamp")
+			}
+			if times != nil {
+				if num == 1 {
+					times.event = timestamp
+				} else {
+					times.observed = timestamp
+				}
 			}
 			pos += n
 		case 2: // severity_number

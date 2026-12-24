@@ -51,3 +51,12 @@ func ExampleLogRecord_FieldsSeq() {
 	// timestamp: 1700000000000000000
 	// body: GET /healthz 200
 }
+
+func ExampleLogRecord_SeverityAndTimestamps() {
+	record := otlpwire.LogRecord{0x10, 9, 0x1a, 4, 'I', 'N', 'F', 'O'}
+	record = protowire.AppendFixed64(append(record, 0x09), 100)
+	record = protowire.AppendFixed64(append(record, 0x59), 125)
+	number, text, event, observed, err := record.SeverityAndTimestamps()
+	fmt.Println(number, string(text), event, observed, err)
+	// Output: 9 INFO 100 125 <nil>
+}

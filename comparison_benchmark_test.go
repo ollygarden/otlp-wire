@@ -1597,6 +1597,23 @@ func BenchmarkLogRecord_SeverityFields(b *testing.B) {
 	}
 }
 
+func BenchmarkLogRecord_SeverityAndTimestamps(b *testing.B) {
+	payload := benchSeverityTextPayload(b)
+
+	b.ReportAllocs()
+	for b.Loop() {
+		total := 0
+		forEachBenchLogRecord(b, payload, func(record LogRecord) {
+			number, text, event, observed, err := record.SeverityAndTimestamps()
+			if err != nil {
+				b.Fatal(err)
+			}
+			total += int(number) + len(text) + int(event) + int(observed)
+		})
+		benchSeveritySink = total
+	}
+}
+
 // ========== Span field accessors: overstory's internal-spans detector ==========
 
 // benchSpanFieldsSink prevents the internal-span analysis from being optimized

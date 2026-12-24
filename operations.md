@@ -70,6 +70,10 @@ valid. Two consequences when reading a consumer's CPU profile:
   per-record cost but do not show how it scales with body and attribute
   volume; a consumer suspecting that scaling should measure its own payloads.
 
+`SeverityAndTimestamps` has the same validation boundary as `SeverityFields`.
+When investigating unexpected delays, check for absent or repeated fixed64
+fields 1 and 11. The last value wins, and an absent time reads as zero.
+
 `SeverityFields` is the field-scoped alternative for consumers that read only
 the two severity fields. It shares the same complete top-level walk and
 last-value-wins resolution, while treating body and attribute messages as

@@ -291,6 +291,10 @@ func TestLogRecordSeverityFields_ValidationScope(t *testing.T) {
 			require.Equal(t, int32(plog.SeverityNumberInfo), number)
 			require.Equal(t, []byte("INFO"), text)
 
+			n, txt, _, _, err := tt.record.SeverityAndTimestamps()
+			require.NoError(t, err)
+			require.Equal(t, number, n)
+			require.Equal(t, text, txt)
 			_, _, err = tt.record.Severity()
 			require.Error(t, err, "Severity retains nested-message validation")
 		})
@@ -324,6 +328,8 @@ func TestLogRecordSeverityFields_TopLevelValidation(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			_, _, err := tt.record.SeverityFields()
+			require.Error(t, err)
+			_, _, _, _, err = tt.record.SeverityAndTimestamps()
 			require.Error(t, err)
 		})
 	}
@@ -1190,4 +1196,39 @@ func nextLogRecord(sequence func(func(LogRecord) bool)) (LogRecord, bool) {
 		return false
 	})
 	return record, found
+}
+
+func TestLogRecordSeverityAndTimestamps(t *testing.T) {
+	var record LogRecord
+	_, _, event, observed, err := record.SeverityAndTimestamps()
+	require.NoError(t, err)
+	require.Zero(t, event)
+	require.Zero(t, observed)
+
+	record = protowire.AppendFixed64(LogRecord{0x09}, 123)
+	record = protowire.AppendFixed64(append(record, 0x59), 42)
+	record = append(record, 0x10, 9, 0x1a, 1, 'I')
+	record = protowire.AppendFixed64(append(record, 0x09), 0)
+	record = protowire.AppendFixed64(append(record, 0x59), ^uint64(0))
+	number, text, event, observed, err := record.SeverityAndTimestamps()
+	require.NoError(t, err)
+	require.Equal(t, int32(9), number)
+	require.Equal(t, []byte("I"), text)
+	require.Equal(t, 1, cap(text))
+	require.Zero(t, event)
+	require.Equal(t, ^uint64(0), observed)
+	require.Zero(t, testing.AllocsPerRun(100, func() { _, _, _, _, _ = record.SeverityAndTimestamps() }))
+
+	record = protowire.AppendFixed64(append(record, 0x59), 0)
+	_, _, _, observed, err = record.SeverityAndTimestamps()
+	require.NoError(t, err)
+	require.Zero(t, observed)
+	record = protowire.AppendFixed64(append(record, 0x09), 123)
+	record = protowire.AppendFixed64(append(record, 0x59), 456)
+	number, text, event, observed, err = LogRecord(append(record, 0x09, 1)).SeverityAndTimestamps()
+	require.Error(t, err)
+	require.Zero(t, number)
+	require.Nil(t, text)
+	require.Zero(t, event)
+	require.Zero(t, observed)
 }
