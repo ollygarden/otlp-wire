@@ -527,6 +527,24 @@ large scrape.
 
 For detailed benchmarks and methodology, see [BENCHMARKS.md](docs/BENCHMARKS.md).
 
+## Testing and Benchmarks
+
+Suites use a tag-free three-tier naming layout (`*_test.go` for unit tests,
+`*_integration_test.go` with `TestIntegration_` for integration tests, and
+dedicated `*_benchmark_test.go` files for benchmarks):
+
+```bash
+make unit-test         # pure in-memory unit tests (-race -shuffle=on -count=1)
+make integration-test  # integration tests (-run '^TestIntegration')
+make test              # full test suite
+make benchmark         # all benchmarks (-benchmem -cpu=1 -count=3)
+make lint              # go vet ./... and golangci-lint run
+```
+
+Override benchmark repetitions or parallelism with `BENCH_COUNT=10 BENCH_CPU=1 make benchmark`,
+or run a focused subset with `go test -run='^$' -bench=BenchmarkName -benchmem -count=10 ./...`
+and compare revisions with `benchstat`.
+
 ## Documentation
 
 - **[specification.md](docs/specification.md)** - Product boundary, compatibility contracts, consumers, and rollout gates

@@ -411,14 +411,20 @@ Wire format splitting combines iteration with WriteTo:
 To reproduce these results:
 
 ```bash
+# Run all benchmarks with the canonical Makefile target (-benchmem -cpu=1 -count=3)
+make benchmark
+
+# Increase samples for benchstat comparisons
+BENCH_COUNT=10 make benchmark
+
 # Run all comparison benchmarks
-go test -bench='Count|Iterator|Split|ResourceExtraction' -benchmem
+go test -run='^$' -bench='Count|Iterator|Split|ResourceExtraction' -benchmem ./...
 
 # Run specific signal type
-go test -bench='BenchmarkMetrics' -benchmem
+go test -run='^$' -bench='BenchmarkMetrics' -benchmem ./...
 
 # Extended run for more stable results
-go test -bench=. -benchmem -benchtime=3s
+go test -run='^$' -bench=. -benchmem -benchtime=3s ./...
 ```
 
 ---

@@ -11,10 +11,12 @@ Use Go 1.27.5 or newer to match the module directive and iterator APIs. CI
 pins Go 1.27.5.
 
 ```bash
-go mod tidy
-git diff --exit-code -- go.mod go.sum
-go test -v -race ./...
-go vet ./...
+make unit-test         # pure in-memory unit tests (-race -shuffle=on -count=1 -skip '^TestIntegration')
+make integration-test  # integration tests (-race -shuffle=on -count=1 -run '^TestIntegration')
+make test              # full suite (-race -shuffle=on -count=1 ./...)
+make benchmark         # all benchmarks (-benchmem -cpu=1 -count=3; override with BENCH_CPU/BENCH_COUNT)
+make lint              # go vet ./... and golangci-lint run
+go mod tidy && git diff --exit-code -- go.mod go.sum
 git diff --check
 test -z "${BASE_SHA:-}" || git diff --check "${BASE_SHA}...HEAD"
 ```
@@ -22,14 +24,16 @@ test -z "${BASE_SHA:-}" || git diff --check "${BASE_SHA}...HEAD"
 Useful focused and performance commands:
 
 ```bash
-go test -run TestName ./...
-go test -bench=. ./...
-go test -bench=BenchmarkName -benchmem ./...
+go test -race -count=1 -run TestName ./...
+go test -run='^$' -bench=BenchmarkName -benchmem -cpu=1 -count=10 ./...
+BENCH_COUNT=10 make benchmark
 ```
 
 `go fmt ./...` modifies files. Run it intentionally and review the resulting
 diff. Benchmarks are informative locally and can vary by machine; compare
-before/after results under the same conditions.
+before/after revisions on the same hardware with `benchstat` or alternating
+invocations of prebuilt test binaries (see [docs/BENCHMARKS.md](docs/BENCHMARKS.md)
+and [operations.md](operations.md)).
 
 ## Architecture
 
@@ -37,11 +41,12 @@ This is one package and one module, `go.olly.garden/otlp-wire`. Production
 code is split by domain: public types in `types.go`, signal traversal in
 `metrics.go`, `logs.go`, and `traces.go`, shared attribute semantics in
 `attributes.go`, signal-generic instrumentation-scope accessors in `scope.go`,
-and low-level protobuf walking in `wire.go`. Functional tests are in
-`otlpwire_test.go`, `log_iteration_test.go`, `resource_test.go`,
-`scope_test.go`, `metric_metadata_test.go`, and `span_fields_test.go`, usage
-examples in `example_test.go`, and comparative benchmarks in
-`benchmark_comparison_test.go`.
+and low-level protobuf walking in `wire.go`. Suites follow the tag-free
+three-tier layout: unit tests in `*_test.go`, integration tests (none
+currently) in `*_integration_test.go` with the `TestIntegration_` prefix,
+dedicated benchmarks in `*_benchmark_test.go` (including
+`comparison_benchmark_test.go`), and executable usage examples in
+`example_test.go` and `*_example_test.go`.
 
 Public wire types are byte slices or small wrappers over byte slices. They
 navigate protobuf fields directly with `protowire.ConsumeTag`,
@@ -149,6 +154,18 @@ accessors, alongside the per-message schema walks `parseLogRecordSeverity` and
 
 ## Testing conventions
 
+Suites are separated by file name and function prefix, never by build tags, so
+`go vet`, `golangci-lint`, and `gopls` always analyze every file:
+
+- `*_test.go` (`Test*`): pure in-memory unit tests (and fuzz targets), run via
+  `make unit-test`.
+- `*_integration_test.go` (`TestIntegration_*`): reserved for integration tests
+  if added, run via `make integration-test`.
+- `*_benchmark_test.go` (`Benchmark*` only): dedicated benchmark files using
+  `for b.Loop()` for serial benchmarks, run via `make benchmark`. Never mix
+  `Benchmark*` inside `*_test.go` or name benchmark files `*_bench_test.go`.
+- `example_test.go` / `*_example_test.go` (`Example*`): executable examples.
+
 Build canonical OTLP objects with
 `go.opentelemetry.io/collector/pdata`, marshal them, run the wire-format
 operation, and compare the result with the expected pdata structure or bytes.
@@ -188,8 +205,8 @@ mark the Conventional Commit and pull request as breaking.
 | Change | Required validation |
 | --- | --- |
 | Documentation only | `git diff --check`, link review, and example/API consistency review |
-| Go implementation | tidy diff, race tests, vet, and focused malformed-wire tests |
+| Go implementation | tidy diff, `make test`, `make lint`, and focused malformed-wire tests |
 | Public API or examples | Go checks plus executable examples and README/design updates |
 | Iterator or parser | Go checks plus early-stop, corruption, wrong-wire-type, and allocation coverage |
-| Performance claim or hot path | Go checks plus paired benchmarks with `-benchmem` and benchmark-doc updates |
-| Dependencies | Full CI-equivalent gate and clean tidy diff |
+| Performance claim or hot path | Go checks plus paired benchmarks (`-benchmem` / `benchstat` / alternating binaries) and benchmark-doc updates |
+| Dependencies | Full CI-equivalent gate (`make test`, `make lint`) and clean tidy diff |
