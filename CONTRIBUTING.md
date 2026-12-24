@@ -13,11 +13,20 @@ guardrails, testing patterns, and change-specific validation matrix.
 Use Go 1.27.5 or newer. CI pins Go 1.27.5.
 
 ```bash
-go test -v -race ./...
-go vet ./...
+make unit-test         # pure in-memory unit tests
+make integration-test  # integration tests (TestIntegration_*)
+make test              # full suite with -race -shuffle=on -count=1
+make benchmark         # all benchmarks (-benchmem -cpu=1 -count=3)
+make lint              # go vet ./... and golangci-lint run
 git diff --check
 test -z "${BASE_SHA:-}" || git diff --check "${BASE_SHA}...HEAD"
 ```
+
+Suites use a tag-free three-tier naming layout without build tags:
+unit tests in `*_test.go` (`Test*`), integration tests in
+`*_integration_test.go` (`TestIntegration_*`), and dedicated benchmarks in
+`*_benchmark_test.go` (`Benchmark*` only, using `for b.Loop()` for serial
+benchmarks).
 
 For dependency changes, run `go mod tidy`, confirm `go mod tidy -diff` is
 clean, and review both `go.mod` and `go.sum` intentionally.
@@ -25,13 +34,16 @@ clean, and review both `go.mod` and `go.sum` intentionally.
 Run focused tests and benchmarks as needed:
 
 ```bash
-go test -run TestName ./...
-go test -bench=BenchmarkName -benchmem ./...
+go test -race -count=1 -run TestName ./...
+go test -run='^$' -bench=BenchmarkName -benchmem -cpu=1 -count=10 ./...
+BENCH_COUNT=10 make benchmark
 ```
 
 `go fmt ./...` modifies files, so run it intentionally and review the
 resulting diff. Performance comparisons must use the same hardware, fixture,
-toolchain, and benchmark command for both revisions.
+toolchain, and benchmark command for both revisions (using `benchstat` or
+alternating invocations of prebuilt test binaries as documented in
+[docs/BENCHMARKS.md](docs/BENCHMARKS.md)).
 
 ## Commits
 

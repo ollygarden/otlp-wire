@@ -171,7 +171,8 @@ func TestAnyValue_KeyValuesSeqNoOpForNonKeyValueList(t *testing.T) {
 	}
 	for _, v := range values {
 		calls := 0
-		for range v.KeyValuesSeq {
+		for _, err := range v.KeyValuesSeq {
+			require.NoError(t, err)
 			calls++
 		}
 		require.Zero(t, calls)

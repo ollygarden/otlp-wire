@@ -28,9 +28,8 @@ func BenchmarkMetrics_Count_WireFormat(b *testing.B) {
 
 	metricsData := ExportMetricsServiceRequest(bytes)
 
-	b.ResetTimer()
 	b.ReportAllocs()
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		_, _ = metricsData.DataPointCount()
 	}
 }
@@ -43,9 +42,8 @@ func BenchmarkMetrics_Count_Unmarshal(b *testing.B) {
 
 	unmarshaler := &pmetric.ProtoUnmarshaler{}
 
-	b.ResetTimer()
 	b.ReportAllocs()
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		metrics, err := unmarshaler.UnmarshalMetrics(bytes)
 		if err != nil {
 			b.Fatal(err)
@@ -65,9 +63,8 @@ func BenchmarkMetrics_Split_WireFormat(b *testing.B) {
 
 	metricsData := ExportMetricsServiceRequest(bytes)
 
-	b.ResetTimer()
 	b.ReportAllocs()
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		resources, getErr := metricsData.ResourceMetrics()
 		for range resources {
 		}
@@ -83,9 +80,8 @@ func BenchmarkMetrics_Split_UnmarshalRemarshal(b *testing.B) {
 
 	unmarshaler := &pmetric.ProtoUnmarshaler{}
 
-	b.ResetTimer()
 	b.ReportAllocs()
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		metrics, err := unmarshaler.UnmarshalMetrics(bytes)
 		if err != nil {
 			b.Fatal(err)
@@ -117,9 +113,8 @@ func BenchmarkTraces_Count_WireFormat(b *testing.B) {
 
 	tracesData := ExportTracesServiceRequest(bytes)
 
-	b.ResetTimer()
 	b.ReportAllocs()
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		_, _ = tracesData.SpanCount()
 	}
 }
@@ -132,9 +127,8 @@ func BenchmarkTraces_Count_Unmarshal(b *testing.B) {
 
 	unmarshaler := &ptrace.ProtoUnmarshaler{}
 
-	b.ResetTimer()
 	b.ReportAllocs()
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		traces, err := unmarshaler.UnmarshalTraces(bytes)
 		if err != nil {
 			b.Fatal(err)
@@ -154,9 +148,8 @@ func BenchmarkTraces_Split_WireFormat(b *testing.B) {
 
 	tracesData := ExportTracesServiceRequest(bytes)
 
-	b.ResetTimer()
 	b.ReportAllocs()
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		resources, getErr := tracesData.ResourceSpans()
 		for range resources {
 		}
@@ -172,9 +165,8 @@ func BenchmarkTraces_Split_UnmarshalRemarshal(b *testing.B) {
 
 	unmarshaler := &ptrace.ProtoUnmarshaler{}
 
-	b.ResetTimer()
 	b.ReportAllocs()
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		traces, err := unmarshaler.UnmarshalTraces(bytes)
 		if err != nil {
 			b.Fatal(err)
@@ -206,9 +198,8 @@ func BenchmarkLogs_Count_WireFormat(b *testing.B) {
 
 	logsData := ExportLogsServiceRequest(bytes)
 
-	b.ResetTimer()
 	b.ReportAllocs()
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		_, _ = logsData.LogRecordCount()
 	}
 }
@@ -221,9 +212,8 @@ func BenchmarkLogs_Count_Unmarshal(b *testing.B) {
 
 	unmarshaler := &plog.ProtoUnmarshaler{}
 
-	b.ResetTimer()
 	b.ReportAllocs()
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		logs, err := unmarshaler.UnmarshalLogs(bytes)
 		if err != nil {
 			b.Fatal(err)
@@ -243,9 +233,8 @@ func BenchmarkLogs_Split_WireFormat(b *testing.B) {
 
 	logsData := ExportLogsServiceRequest(bytes)
 
-	b.ResetTimer()
 	b.ReportAllocs()
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		resources, getErr := logsData.ResourceLogs()
 		for range resources {
 		}
@@ -261,9 +250,8 @@ func BenchmarkLogs_Split_UnmarshalRemarshal(b *testing.B) {
 
 	unmarshaler := &plog.ProtoUnmarshaler{}
 
-	b.ResetTimer()
 	b.ReportAllocs()
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		logs, err := unmarshaler.UnmarshalLogs(bytes)
 		if err != nil {
 			b.Fatal(err)
@@ -303,9 +291,8 @@ func BenchmarkLogs_SeverityClassification_WireFormat(b *testing.B) {
 	require.NoError(b, err)
 	require.Equal(b, pdataResult, wireResult, "wire and pdata paths must classify the same fixture identically")
 
-	b.ResetTimer()
 	b.ReportAllocs()
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		result, err := classifyWireLogSeverities(request)
 		if err != nil {
 			b.Fatal(err)
@@ -327,9 +314,8 @@ func BenchmarkLogs_SeverityClassification_Unmarshal(b *testing.B) {
 	require.NoError(b, err)
 	require.Equal(b, wireResult, pdataResult, "wire and pdata paths must classify the same fixture identically")
 
-	b.ResetTimer()
 	b.ReportAllocs()
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		result, err := classifyPdataLogSeverities(bytes, unmarshaler)
 		if err != nil {
 			b.Fatal(err)
@@ -575,9 +561,8 @@ func BenchmarkMetrics_Iterator_WireFormat(b *testing.B) {
 
 	metricsData := ExportMetricsServiceRequest(bytes)
 
-	b.ResetTimer()
 	b.ReportAllocs()
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		resources, getErr := metricsData.ResourceMetrics()
 		for range resources {
 		}
@@ -593,9 +578,8 @@ func BenchmarkMetrics_Iterator_Unmarshal(b *testing.B) {
 
 	unmarshaler := &pmetric.ProtoUnmarshaler{}
 
-	b.ResetTimer()
 	b.ReportAllocs()
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		metrics, err := unmarshaler.UnmarshalMetrics(bytes)
 		if err != nil {
 			b.Fatal(err)
@@ -617,9 +601,8 @@ func BenchmarkTraces_Iterator_WireFormat(b *testing.B) {
 
 	tracesData := ExportTracesServiceRequest(bytes)
 
-	b.ResetTimer()
 	b.ReportAllocs()
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		resources, getErr := tracesData.ResourceSpans()
 		for range resources {
 		}
@@ -635,9 +618,8 @@ func BenchmarkTraces_Iterator_Unmarshal(b *testing.B) {
 
 	unmarshaler := &ptrace.ProtoUnmarshaler{}
 
-	b.ResetTimer()
 	b.ReportAllocs()
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		traces, err := unmarshaler.UnmarshalTraces(bytes)
 		if err != nil {
 			b.Fatal(err)
@@ -659,9 +641,8 @@ func BenchmarkLogs_Iterator_WireFormat(b *testing.B) {
 
 	logsData := ExportLogsServiceRequest(bytes)
 
-	b.ResetTimer()
 	b.ReportAllocs()
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		resources, getErr := logsData.ResourceLogs()
 		for range resources {
 		}
@@ -677,9 +658,8 @@ func BenchmarkLogs_Iterator_Unmarshal(b *testing.B) {
 
 	unmarshaler := &plog.ProtoUnmarshaler{}
 
-	b.ResetTimer()
 	b.ReportAllocs()
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		logs, err := unmarshaler.UnmarshalLogs(bytes)
 		if err != nil {
 			b.Fatal(err)
@@ -701,9 +681,8 @@ func BenchmarkMetrics_ResourceExtraction_WireFormat(b *testing.B) {
 
 	metricsData := ExportMetricsServiceRequest(bytes)
 
-	b.ResetTimer()
 	b.ReportAllocs()
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		resources, getErr := metricsData.ResourceMetrics()
 		for rm := range resources {
 			_, _ = rm.Resource()
@@ -720,9 +699,8 @@ func BenchmarkMetrics_ResourceExtraction_Unmarshal(b *testing.B) {
 
 	unmarshaler := &pmetric.ProtoUnmarshaler{}
 
-	b.ResetTimer()
 	b.ReportAllocs()
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		metrics, err := unmarshaler.UnmarshalMetrics(bytes)
 		if err != nil {
 			b.Fatal(err)
@@ -740,9 +718,8 @@ func BenchmarkResource_SingleOccurrence(b *testing.B) {
 	container := containerWithResource(resourceWithStringAttr("service.name", "checkout"))
 	rm := ResourceMetrics(container)
 
-	b.ResetTimer()
 	b.ReportAllocs()
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		_, _ = rm.Resource()
 	}
 }
@@ -758,9 +735,8 @@ func BenchmarkResource_MultipleOccurrences(b *testing.B) {
 	)
 	rm := ResourceMetrics(container)
 
-	b.ResetTimer()
 	b.ReportAllocs()
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		_, _ = rm.Resource()
 	}
 }
@@ -922,9 +898,8 @@ func BenchmarkMetrics_ScrapeDeepIteration_WireFormat(b *testing.B) {
 
 	req := ExportMetricsServiceRequest(bytes)
 
-	b.ResetTimer()
 	b.ReportAllocs()
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		datapoints, _ := deepIterateWire(b, req)
 		if datapoints != 4800 {
 			b.Fatalf("expected 4800 datapoints, got %d", datapoints)
@@ -940,9 +915,8 @@ func BenchmarkMetrics_ScrapeDeepIteration_Unmarshal(b *testing.B) {
 
 	unmarshaler := &pmetric.ProtoUnmarshaler{}
 
-	b.ResetTimer()
 	b.ReportAllocs()
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		datapoints, _ := deepIteratePdata(b, unmarshaler, bytes)
 		if datapoints != 4800 {
 			b.Fatalf("expected 4800 datapoints, got %d", datapoints)
@@ -1007,9 +981,8 @@ func BenchmarkMetrics_ScrapeDeepIterationSeq_WireFormat(b *testing.B) {
 
 	req := ExportMetricsServiceRequest(bytes)
 
-	b.ResetTimer()
 	b.ReportAllocs()
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		datapoints, _ := deepIterateWireSeq(b, req)
 		if datapoints != 4800 {
 			b.Fatalf("expected 4800 datapoints, got %d", datapoints)
@@ -1027,9 +1000,8 @@ func BenchmarkMetrics_DeepIteration_WireFormat(b *testing.B) {
 
 	req := ExportMetricsServiceRequest(bytes)
 
-	b.ResetTimer()
 	b.ReportAllocs()
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		deepIterateWire(b, req)
 	}
 }
@@ -1042,9 +1014,8 @@ func BenchmarkMetrics_DeepIteration_Unmarshal(b *testing.B) {
 
 	unmarshaler := &pmetric.ProtoUnmarshaler{}
 
-	b.ResetTimer()
 	b.ReportAllocs()
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		deepIteratePdata(b, unmarshaler, bytes)
 	}
 }
@@ -1074,9 +1045,8 @@ func BenchmarkResource_ScanScaling(b *testing.B) {
 	for _, scopes := range []int{1, 10, 50} {
 		b.Run(fmt.Sprintf("scopes=%d", scopes), func(b *testing.B) {
 			rm := ResourceMetrics(containerWithScopes(scopes))
-			b.ResetTimer()
 			b.ReportAllocs()
-			for i := 0; i < b.N; i++ {
+			for b.Loop() {
 				_, _ = rm.Resource()
 			}
 		})
@@ -1121,9 +1091,8 @@ func scopeContainerWithRecords(n int) []byte {
 func BenchmarkScope_SingleOccurrence(b *testing.B) {
 	sm := ScopeMetrics(scopeContainer(scopeMessage("checkout-instr", "1.2.3")))
 
-	b.ResetTimer()
 	b.ReportAllocs()
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		_, _ = sm.Scope()
 	}
 }
@@ -1137,9 +1106,8 @@ func BenchmarkScope_MultipleOccurrences(b *testing.B) {
 		scopeWithStringAttr("library.language", "go"),
 	))
 
-	b.ResetTimer()
 	b.ReportAllocs()
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		_, _ = sm.Scope()
 	}
 }
@@ -1159,9 +1127,8 @@ func minimalScopeRequest() []byte {
 func BenchmarkScope_NameVersion_WireFormat(b *testing.B) {
 	payload := minimalScopeRequest()
 
-	b.ResetTimer()
 	b.ReportAllocs()
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		resources, resErr := ExportLogsServiceRequest(payload).ResourceLogs()
 		for rl := range resources {
 			scopes, scopeErr := rl.ScopeLogs()
@@ -1195,9 +1162,8 @@ func BenchmarkScope_NameVersion_WireFormat(b *testing.B) {
 func BenchmarkScope_NameVersion_Unmarshal(b *testing.B) {
 	payload := minimalScopeRequest()
 
-	b.ResetTimer()
 	b.ReportAllocs()
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		req := plogotlp.NewExportRequest()
 		if err := req.UnmarshalProto(payload); err != nil {
 			b.Fatal(err)
@@ -1222,9 +1188,8 @@ func BenchmarkScope_ScanScaling(b *testing.B) {
 	for _, records := range []int{1, 100, 1000} {
 		b.Run(fmt.Sprintf("records=%d", records), func(b *testing.B) {
 			sl := ScopeLogs(scopeContainerWithRecords(records))
-			b.ResetTimer()
 			b.ReportAllocs()
-			for i := 0; i < b.N; i++ {
+			for b.Loop() {
 				_, _ = sl.Scope()
 			}
 		})
@@ -1237,9 +1202,8 @@ func BenchmarkSchemaUrl_ScanScaling(b *testing.B) {
 	for _, records := range []int{1, 100, 1000} {
 		b.Run(fmt.Sprintf("records=%d", records), func(b *testing.B) {
 			sl := ScopeLogs(scopeContainerWithRecords(records))
-			b.ResetTimer()
 			b.ReportAllocs()
-			for i := 0; i < b.N; i++ {
+			for b.Loop() {
 				_, _ = sl.SchemaUrl()
 			}
 		})
@@ -1283,7 +1247,7 @@ func BenchmarkMetric_Name_Accessor(b *testing.B) {
 		metric := prometheusShapedMetric(ascending)
 		b.Run(label, func(b *testing.B) {
 			b.ReportAllocs()
-			for i := 0; i < b.N; i++ {
+			for b.Loop() {
 				if _, err := metric.Name(); err != nil {
 					b.Fatal(err)
 				}
@@ -1329,9 +1293,8 @@ func numberDataPoint(value float64, attrs ...[]byte) []byte {
 func benchmarkMetricNames(b *testing.B, payload []byte) {
 	b.Helper()
 
-	b.ResetTimer()
 	b.ReportAllocs()
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		resources, resErr := ExportMetricsServiceRequest(payload).ResourceMetrics()
 		for rm := range resources {
 			scopes, scopeErr := rm.ScopeMetrics()
@@ -1469,9 +1432,8 @@ func BenchmarkMetric_Metadata_HandRolled(b *testing.B) {
 	payload := benchMetadataPayload(b)
 	attrs := make([]benchMetadataAttribute, 0, 8)
 
-	b.ResetTimer()
 	b.ReportAllocs()
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		forEachBenchMetric(b, payload, func(m Metric) {
 			attrs = attrs[:0]
 			err := forEachBytesFieldHandRolled([]byte(m), 12, func(raw []byte) error {
@@ -1498,9 +1460,8 @@ func BenchmarkMetric_Metadata_Seq(b *testing.B) {
 	payload := benchMetadataPayload(b)
 	attrs := make([]benchMetadataAttribute, 0, 8)
 
-	b.ResetTimer()
 	b.ReportAllocs()
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		forEachBenchMetric(b, payload, func(m Metric) {
 			attrs = attrs[:0]
 			for kv, err := range m.MetadataSeq {
@@ -1563,9 +1524,8 @@ func forEachBenchLogRecord(b *testing.B, payload []byte, fn func(LogRecord)) {
 func BenchmarkLogRecord_SeverityText(b *testing.B) {
 	payload := benchSeverityTextPayload(b)
 
-	b.ResetTimer()
 	b.ReportAllocs()
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		total := 0
 		forEachBenchLogRecord(b, payload, func(record LogRecord) {
 			text, err := record.SeverityText()
@@ -1585,9 +1545,8 @@ func BenchmarkLogRecord_SeverityText(b *testing.B) {
 func BenchmarkLogRecord_SeverityNumberAndText(b *testing.B) {
 	payload := benchSeverityTextPayload(b)
 
-	b.ResetTimer()
 	b.ReportAllocs()
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		total := 0
 		forEachBenchLogRecord(b, payload, func(record LogRecord) {
 			number, err := record.SeverityNumber()
@@ -1607,9 +1566,8 @@ func BenchmarkLogRecord_SeverityNumberAndText(b *testing.B) {
 func BenchmarkLogRecord_Severity(b *testing.B) {
 	payload := benchSeverityTextPayload(b)
 
-	b.ResetTimer()
 	b.ReportAllocs()
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		total := 0
 		forEachBenchLogRecord(b, payload, func(record LogRecord) {
 			number, text, err := record.Severity()
@@ -1625,9 +1583,8 @@ func BenchmarkLogRecord_Severity(b *testing.B) {
 func BenchmarkLogRecord_SeverityFields(b *testing.B) {
 	payload := benchSeverityTextPayload(b)
 
-	b.ResetTimer()
 	b.ReportAllocs()
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		total := 0
 		forEachBenchLogRecord(b, payload, func(record LogRecord) {
 			number, text, err := record.SeverityFields()
@@ -1817,9 +1774,8 @@ func forEachBenchSpan(b *testing.B, payload []byte, fn func(Span)) {
 func BenchmarkSpan_InternalSpans_HandRolled(b *testing.B) {
 	payload := benchSpanFieldsPayload(b)
 
-	b.ResetTimer()
 	b.ReportAllocs()
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		var analysis internalSpanAnalysis
 		forEachBenchSpan(b, payload, func(span Span) {
 			fields, err := readSpanFieldsHandRolled([]byte(span))
@@ -1848,9 +1804,8 @@ func BenchmarkSpan_InternalSpans_HandRolled(b *testing.B) {
 func BenchmarkSpan_InternalSpans_Accessors(b *testing.B) {
 	payload := benchSpanFieldsPayload(b)
 
-	b.ResetTimer()
 	b.ReportAllocs()
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		var analysis internalSpanAnalysis
 		forEachBenchSpan(b, payload, func(span Span) {
 			traceID, err := span.TraceID()
@@ -1893,9 +1848,8 @@ func BenchmarkSpan_InternalSpans_Unmarshal(b *testing.B) {
 	payload := benchSpanFieldsPayload(b)
 	unmarshaler := &ptrace.ProtoUnmarshaler{}
 
-	b.ResetTimer()
 	b.ReportAllocs()
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		traces, err := unmarshaler.UnmarshalTraces(payload)
 		if err != nil {
 			b.Fatal(err)
@@ -1931,9 +1885,8 @@ func BenchmarkSpan_InternalSpans_Unmarshal(b *testing.B) {
 func BenchmarkSpan_TraceIDOnly(b *testing.B) {
 	payload := benchSpanFieldsPayload(b)
 
-	b.ResetTimer()
 	b.ReportAllocs()
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		var total int64
 		forEachBenchSpan(b, payload, func(span Span) {
 			traceID, err := span.TraceID()
@@ -2026,9 +1979,8 @@ func benchSpanAttrsSpans(b *testing.B) []Span {
 func BenchmarkSpan_Attributes_HandRolled(b *testing.B) {
 	spans := benchSpanAttrsSpans(b)
 
-	b.ResetTimer()
 	b.ReportAllocs()
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		total := 0
 		for _, span := range spans {
 			err := spanAttrsHandRolled(span, func(kv KeyValue) error {
@@ -2047,9 +1999,8 @@ func BenchmarkSpan_Attributes_HandRolled(b *testing.B) {
 func BenchmarkSpan_Attributes_Seq(b *testing.B) {
 	spans := benchSpanAttrsSpans(b)
 
-	b.ResetTimer()
 	b.ReportAllocs()
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		total := 0
 		for _, span := range spans {
 			for kv, err := range span.AttributesSeq {
