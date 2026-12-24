@@ -128,6 +128,7 @@ ExportLogsServiceRequest (OTLP message bytes)
                  ├─ SeverityNumber()
                  ├─ SeverityText()
                  ├─ Severity()       (both fields, strict nested validation)
+                 ├─ SeverityAndTimestamps() (severity plus event and observation times)
                  ├─ SeverityFields() (both fields, top-level validation)
                  └─ FieldsSeq()      (all top-level fields, zero-alloc)
 
@@ -327,6 +328,7 @@ type LogRecord []byte
 func (r LogRecord) SeverityNumber() (int32, error)
 func (r LogRecord) SeverityText() ([]byte, error)
 func (r LogRecord) Severity() (int32, []byte, error) // both fields, one walk
+func (r LogRecord) SeverityAndTimestamps() (int32, []byte, uint64, uint64, error)
 func (r LogRecord) SeverityFields() (int32, []byte, error) // skips nested body/attribute validation
 func (r LogRecord) FieldsSeq(yield func(LogRecordField, error) bool) // zero-alloc top-level field walk
 
@@ -352,6 +354,10 @@ both fields — the single-field pair costs a measured ~1.9x
 described above for each field. Ranking them is consumer policy: the library
 does not classify severity bands, nor decide which field wins when the number
 and the text disagree.
+
+`LogRecord.SeverityAndTimestamps` reads severity number, text, event time and
+observation time together. It shares the validation scope of `SeverityFields`.
+Absent timestamps are zero. The last occurrence of each scalar wins.
 
 `LogRecord.SeverityFields` shares that top-level walk and field resolution but
 does not recursively validate body or attribute contents. It is the scoped

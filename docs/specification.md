@@ -425,6 +425,12 @@ LogRecord field and complete message framing, but treats body and attribute
 messages as opaque length-delimited values. Malformed contents inside those
 nested values are therefore outside this operation's validity claim.
 
+`LogRecord.SeverityAndTimestamps` extends the `SeverityFields` result with
+`time_unix_nano` (field 1) and `observed_time_unix_nano` (field 11) as uint64.
+The same validation and text contracts apply. Each absent timestamp is zero.
+Each final occurrence wins independently, including an explicit zero. On error
+all scalars are zero and text is nil.
+
 The library does not classify severity bands, and `Severity` returning the two
 fields together does not rank them: which one wins when the number and the text
 disagree remains consumer policy.

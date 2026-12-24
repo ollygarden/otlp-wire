@@ -206,6 +206,11 @@ detector that reads only severity pay for unrelated nested values. The strict
 three-accessor contract remains unchanged, and tests pin the intentional
 validity divergence for malformed nested contents.
 
+`SeverityAndTimestamps` captures the two fixed64 values that the shallow
+severity walk already consumes. This lets a log detector compare event and
+observation times without a second traversal or a separate schema validator.
+The consumer chooses the delay threshold and handles absent times.
+
 Severity *classification* stays out of the library. Bands and number/text
 precedence are consumer policy, and nothing in the consumer audit argues
 otherwise. `Severity` returns the raw wire fields; deciding which one wins when

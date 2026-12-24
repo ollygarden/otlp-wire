@@ -1027,3 +1027,16 @@ benchstat hand.txt seq.txt
 (p=0.000), a single-digit difference like the one measured for `MetadataSeq`.
 This is the net difference between the two implementations. It is not
 attributed to any one operation. Neither arm allocates.
+
+### Severity and timestamp extraction
+
+Use the same severity text payload and container traversal for both accessors.
+Build baseline and candidate test binaries with `go test -c`. Alternate them
+for ten rounds, each with `-test.cpu=1 -test.run='^$' -test.benchmem
+-test.benchtime=500ms -test.bench='^BenchmarkLogRecord_Severity(Fields|AndTimestamps)$'`.
+
+On Apple M5, Go 1.27.5, relative to `SeverityFields` at 930d111, median
+paired deltas were +1.8% (6 of 10 slower) for `SeverityFields` and +5.0%
+(9 of 10 slower) for `SeverityAndTimestamps`. Both measured 368 B and
+14 allocations per payload, unchanged from baseline. The accessor alone
+has a zero-allocation test.
