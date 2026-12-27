@@ -230,11 +230,11 @@ fields: the three identifiers, `name`, `kind`, and the start and end
 timestamps. Identifier accessors return arrays to make the required width part
 of the Go type and reject incorrectly sized wire values.
 
-`Name`, `Kind`, `StartTimeUnixNano` and `EndTimeUnixNano` read from
-`parseSpanFields`, one schema-aware walk of the whole span, and resolve
-last-value-wins as pdata does. Each call runs that walk once, so reading all
-four costs four walks; [BENCHMARKS.md](BENCHMARKS.md) has the measured cost
-against a single-pass hand-rolled walk and against pdata.
+`Fields` reads the name, kind and both timestamps together from
+`parseSpanFields`. The four individual scalar accessors each run the same
+schema-aware walk and resolve repeated fields to their final occurrence.
+[BENCHMARKS.md](BENCHMARKS.md) measures the cost of the combined and individual
+accessors.
 
 **The identifier accessors deliberately do not share that walk.** They scan
 first-match and stop at their field. Resolving them last-value-wins would mean

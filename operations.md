@@ -107,22 +107,11 @@ reverse.
 
 ### Diagnosing the Span accessors
 
-`Name`, `Kind`, `StartTimeUnixNano` and `EndTimeUnixNano` share one
-schema-aware walk of the whole span, so those four can never disagree about
-whether a span is valid. `TraceID`, `SpanID` and `ParentSpanID` scan
-first-match and stop at their field. Three consequences when reading a
-consumer's CPU profile:
-
-- **Each scalar call walks the span once.** A consumer reading all four pays
-  four walks, several times the cost of a single-pass hand-rolled walk. A span
-  path showing that multiple is usually this, not a regression; it is still
-  well cheaper than the pdata unmarshal it replaces.
-- **The identifier accessors are cheap and unchanged**, and are not a
-  suspect when a span path slows down.
-- **Cost tracks field count, not payload size.** Unlike the LogRecord walk,
-  this one does not descend into `attributes`, `events`, `links` or `status`.
-  A span carrying large attribute values costs the same as one carrying small
-  ones at equal field counts.
+Call `Fields` to read the name, kind and both timestamps in one schema-aware
+walk. The individual scalar accessors each run that same walk and return the
+same validation errors. The walk checks the framing of `attributes`, `events`,
+`links` and `status`, so its cost tracks field count. `TraceID`, `SpanID` and
+`ParentSpanID` stop at the first matching field.
 
 [docs/BENCHMARKS.md](docs/BENCHMARKS.md) carries the figures, with the fixture,
 environment and commands. Do not copy them here: a stale number in a runbook is
@@ -144,7 +133,7 @@ behavior.
 | Malformed contents inside a correctly framed `attributes`, `events`, `links` or `status` | accepts | rejects |
 | Repeated `trace_id`/`span_id`/`parent_span_id` | reports the **first** occurrence | reports the last |
 | Empty trailing `trace_id` after a populated one | reports the populated one | resets to zero |
-| Corruption located after an identifier | the identifier accessor accepts; the four scalar accessors reject | rejects |
+| Corruption located after an identifier | the identifier accessor accepts; `Fields` and the individual scalar accessors reject | rejects |
 | Unknown group closing at the very end of the span | accepts | rejects (`unexpected EOF`) |
 | Unknown group closed with a field number that does not match its StartGroup | rejects | accepts |
 | Varint overflowing uint64 (10 bytes, final byte ≥ 2), in any varint field including a `name` length prefix | rejects | accepts (truncated) |

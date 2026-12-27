@@ -769,18 +769,12 @@ allocations.
 
 ## Span field accessors (E-2945)
 
-**Environment for every measurement in this section:** 11th Gen Intel Core
+**Identifier benchmark environment:** 11th Gen Intel Core
 i7-11800H @ 2.30GHz, 16 threads, linux/amd64, Go 1.25.12, on a desktop with
 other work running. Paired comparisons are alternating invocations of prebuilt
 test binaries, reported as the median of the paired per-round deltas plus how
 many rounds carried the sign. Never `go test -count=N`: it runs a benchmark's
 iterations consecutively rather than interleaving the arms.
-
-**Fixture:** `createInternalSpansBenchTraces` — 5 resources × 100 spans, each
-with the three identifiers, a name, a kind cycling through five values, start
-and end timestamps and five attributes; every tenth span also carries an
-event. The attributes and events matter: they are what both walks step over to
-reach `start_time_unix_nano` and `end_time_unix_nano`.
 
 ### The identifier accessors are unchanged
 
@@ -815,59 +809,54 @@ scan:
 Keep this in mind before moving any first-match accessor onto a full walk, and
 before quoting a Span benchmark built only from pdata-marshalled fixtures.
 
-### The four scalar accessors, against overstory's hand-rolled walk
+### Combined span fields (E-2982)
 
-`readSpanFieldsHandRolled` is overstory's `internal/detector/wire.go` walk
-copied verbatim so the comparison reproduces from this repository alone. The
-arms are **not** equivalent work: overstory's reads all five fields in a single
-pass and checks the name for UTF-8 validity; here `TraceID` scans first-match
-and each of the four scalars walks the span once. Both arms run the same
-reduction — count internal spans, total their name lengths and durations.
+`createInternalSpansBenchTraces` builds 500 spans across five resources, with
+three identifiers, five attributes per span and an event on every tenth span.
+Two of every five spans are `INTERNAL`. The two arms use the same first-match
+`TraceID` read and tally the same counts, name lengths and durations. The
+individual-accessor arm reads `Kind` on every span, then reads `Name` and the
+timestamps only on internal spans, averaging 2.2 scalar walks per span.
+The `Fields` arm runs one scalar walk per span.
+
+On an Apple M5 with darwin/arm64 and Go 1.27.5, 15 interleaved rounds with
+alternating arm order produced these medians.
+
+| Arm | ns/op | B/op | allocs/op |
+|---|---:|---:|---:|
+| Individual accessors | 86,839 | 552 | 24 |
+| `Fields` | 55,434 | 552 | 24 |
+
+The paired median elapsed time fell 35.6%, with a decrease in all 15 rounds.
+Both arms allocate in the enclosing iterators. The accessors themselves
+allocate zero, as checked by `TestSpanFields_ZeroAllocation`. A separate 15-round
+comparison against library revision `4bb9be3` found no meaningful timing change
+for individual accessors (86.61 to 85.34 µs/op) or `BenchmarkSpan_TraceIDOnly`
+(28.85 to 28.59 µs/op), with the same allocation counts.
+
+A separate 15-round comparison against `KindOnly` measured 54,518 ns/op
+for reading only one scalar and counting internal spans, versus 55,034 ns/op
+for `Fields` including the name and duration reduction. The paired median
+time rose 0.14%, with identical 552 B/op and 24 allocs/op. Benchstat did
+not detect a timing difference (p=0.389). To repeat this comparison, use
+`KindOnly` in place of `Accessors` in the loop below.
 
 ```bash
-go test -c -o /tmp/ow-after.test .
+bench_dir=$(mktemp -d)
+go test -c -o "$bench_dir/otlp-wire.test" .
 for round in $(seq 1 15); do
-  for arm in _HandRolled _Accessors; do
-    /tmp/ow-after.test -test.run '^$' -test.benchmem -test.benchtime=300x \
-      -test.bench "^BenchmarkSpan_InternalSpans${arm}\$"
+  if (( round % 2 )); then
+    arms=(Accessors Fields)
+  else
+    arms=(Fields Accessors)
+  fi
+  for arm in "${arms[@]}"; do
+    "$bench_dir/otlp-wire.test" -test.run='^$' -test.benchmem -test.cpu=1 \
+      -test.benchtime=150ms -test.bench="^BenchmarkSpan_InternalSpans_${arm}\$" \
+      >> "$bench_dir/$arm.txt"
   done
 done
 ```
-
-| Benchmark | ns/op (median) | B/op | allocs/op |
-|---|---:|---:|---:|
-| `BenchmarkSpan_InternalSpans_HandRolled` | 86,236 | 552 | 24 |
-| `BenchmarkSpan_InternalSpans_Accessors` | 213,335 | 552 | 24 |
-| `BenchmarkSpan_InternalSpans_Unmarshal` (pdata) | 698,032 | 558,816 | 10,456 |
-| `BenchmarkSpan_TraceIDOnly` (first-match, control) | 68,486 | 528 | 24 |
-
-**About 151% slower than the hand-rolled walk** (median paired delta +151.4%),
-slower in 15 of 15 rounds, at **allocation parity**. The gap is the walk count,
-and it is conditional: the reduction calls `Kind()` on every span, then `Name()`
-and the two timestamps only on the spans that pass the internal-span filter.
-The fixture's kinds cycle through five values of which two are `Internal`, so
-the arm averages 1 + 0.4 x 3 = 2.2 scalar walks per span — plus one first-match
-`TraceID` scan — against the hand-rolled arm's single pass. A consumer reading
-all four scalars unconditionally would pay four.
-
-Read the comparison against the right baseline. overstory runs **pdata
-unmarshal** on `main` today; its wire walk lives on an unmerged branch.
-Migrating from pdata to these accessors is a **3.3x improvement** (698 µs to
-213 µs) and drops 10,456 allocations per batch to 24. Migrating from its
-hand-rolled walk is a 2.5x cost. Which number applies depends on which branch
-overstory migrates from, and that decision belongs on the migration issue.
-
-**No combined accessor exists yet, and these numbers are the argument for one.**
-`parseSpanFields` already produces all four scalars in a single walk, so
-exposing them together would need no new parsing machinery — only a decision
-about the exported shape. Per the flattened-convenience rule in E-2940 that
-needs a committed consumer on a measured hot path, and overstory reading four
-scalars per span is exactly that once its migration is decided. Until then the
-choice stays open, because the right shape depends on which fields the consumer
-actually takes.
-
-Drop the hand-rolled arm and this subsection once overstory moves to the Span
-accessors.
 
 ## KeyValue combined field access (E-3340)
 

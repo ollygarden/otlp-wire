@@ -170,7 +170,7 @@ func (s Span) ParentSpanID() ([8]byte, error) {
 // is not checked here; docs/specification.md records why.
 func (s Span) Name() ([]byte, error) {
 	fields, err := parseSpanFields([]byte(s))
-	return fields.name, err
+	return fields.Name, err
 }
 
 // Kind returns the Span kind enum (field 6). It returns 0
@@ -179,21 +179,42 @@ func (s Span) Name() ([]byte, error) {
 // distinguishable from the defined OTLP range.
 func (s Span) Kind() (int32, error) {
 	fields, err := parseSpanFields([]byte(s))
-	return fields.kind, err
+	return fields.Kind, err
 }
 
 // StartTimeUnixNano returns the Span start_time_unix_nano (field 7). It
 // returns 0 when the field is absent, which OTLP also uses to mean "unknown".
 func (s Span) StartTimeUnixNano() (uint64, error) {
 	fields, err := parseSpanFields([]byte(s))
-	return fields.startUnixNano, err
+	return fields.StartTimeUnixNano, err
 }
 
 // EndTimeUnixNano returns the Span end_time_unix_nano (field 8). It returns 0
 // when the field is absent, which OTLP also uses to mean "unknown".
 func (s Span) EndTimeUnixNano() (uint64, error) {
 	fields, err := parseSpanFields([]byte(s))
-	return fields.endUnixNano, err
+	return fields.EndTimeUnixNano, err
+}
+
+// Fields returns the Span name, kind and timestamps in one allocation-free
+// walk. Missing fields take their zero values and repeated fields resolve to
+// their last occurrences. It validates the entire Span at the wire level,
+// including identifier widths and nested field framing, without inspecting
+// nested message contents. On error it returns a zero SpanFields.
+func (s Span) Fields() (SpanFields, error) {
+	return parseSpanFields([]byte(s))
+}
+
+// SpanFields holds the name, kind and timestamps returned by [Span.Fields].
+//
+// Name is a capacity-clamped view of the input bytes. A missing name is nil,
+// and a present empty name is a non-nil empty slice. The bytes are not
+// checked for UTF-8 validity.
+type SpanFields struct {
+	Name              []byte
+	StartTimeUnixNano uint64
+	EndTimeUnixNano   uint64
+	Kind              int32
 }
 
 // AttributesSeq iterates the Span's attributes (field 9) as KeyValue views.
@@ -214,19 +235,10 @@ func (s Span) AttributesSeq(yield func(KeyValue, error) bool) {
 	repeatedFieldSeq2([]byte(s), 9, yield)
 }
 
-// spanFields holds the Span scalars that resolve last-value-wins. It is
-// returned by value and never escapes, so the accessors stay allocation-free.
-type spanFields struct {
-	name          []byte
-	startUnixNano uint64
-	endUnixNano   uint64
-	kind          int32
-}
-
 // parseSpanFields validates every known Span field in pdata v1.64.0 while
 // extracting name, kind and the two timestamps with protobuf last-value-wins
-// scalar semantics. Those four accessors share this walk, so they can never
-// disagree with each other about whether the same bytes are valid.
+// scalar semantics. Fields and the four scalar accessors share this
+// walk, so they agree about whether the same bytes are valid.
 //
 // Reaching the last occurrence of a scalar means walking to the end of the
 // span, so this reports corruption located after the field it read. The
@@ -242,24 +254,24 @@ type spanFields struct {
 //
 // The result is named so the walk writes straight into the caller's result
 // slot instead of zeroing and copying a second local.
-func parseSpanFields(data []byte) (fields spanFields, err error) {
+func parseSpanFields(data []byte) (fields SpanFields, err error) {
 	pos := 0
 
 	for pos < len(data) {
 		num, wireType, tagLen := protowire.ConsumeTag(data[pos:])
 		if tagLen < 0 {
-			return spanFields{}, errors.New("malformed protobuf tag")
+			return SpanFields{}, errors.New("malformed protobuf tag")
 		}
 		pos += tagLen
 
 		switch num {
 		case 1, 2, 4: // trace_id, span_id, parent_span_id
 			if wireType != protowire.BytesType {
-				return spanFields{}, errors.New("wrong wire type for span identifier")
+				return SpanFields{}, errors.New("wrong wire type for span identifier")
 			}
 			identifier, n := protowire.ConsumeBytes(data[pos:])
 			if n < 0 {
-				return spanFields{}, errors.New("invalid bytes in span identifier")
+				return SpanFields{}, errors.New("invalid bytes in span identifier")
 			}
 			// Validated but not captured: the identifier accessors read these
 			// fields themselves. Rejecting a wrongly sized identifier here
@@ -270,78 +282,78 @@ func parseSpanFields(data []byte) (fields spanFields, err error) {
 				expectedSize = 16
 			}
 			if len(identifier) != 0 && len(identifier) != expectedSize {
-				return spanFields{}, errors.New("span identifier has unexpected size")
+				return SpanFields{}, errors.New("span identifier has unexpected size")
 			}
 			pos += n
 		case 3, 5: // trace_state, name
 			if wireType != protowire.BytesType {
-				return spanFields{}, errors.New("wrong wire type for span string")
+				return SpanFields{}, errors.New("wrong wire type for span string")
 			}
 			value, n := protowire.ConsumeBytes(data[pos:])
 			if n < 0 {
-				return spanFields{}, errors.New("invalid bytes in span string")
+				return SpanFields{}, errors.New("invalid bytes in span string")
 			}
 			if num == 5 {
 				// Clamped so a caller's append reallocates instead of
 				// overwriting the span fields that follow this one.
-				fields.name = value[:len(value):len(value)]
+				fields.Name = value[:len(value):len(value)]
 			}
 			pos += n
 		case 6: // kind
 			if wireType != protowire.VarintType {
-				return spanFields{}, errors.New("wrong wire type for span kind")
+				return SpanFields{}, errors.New("wrong wire type for span kind")
 			}
 			value, n := protowire.ConsumeVarint(data[pos:])
 			if n < 0 {
-				return spanFields{}, errors.New("invalid varint in span kind")
+				return SpanFields{}, errors.New("invalid varint in span kind")
 			}
-			fields.kind = int32(value)
+			fields.Kind = int32(value)
 			pos += n
 		case 7, 8: // start_time_unix_nano, end_time_unix_nano
 			if wireType != protowire.Fixed64Type {
-				return spanFields{}, errors.New("wrong wire type for span timestamp")
+				return SpanFields{}, errors.New("wrong wire type for span timestamp")
 			}
 			value, n := protowire.ConsumeFixed64(data[pos:])
 			if n < 0 {
-				return spanFields{}, errors.New("invalid fixed64 in span timestamp")
+				return SpanFields{}, errors.New("invalid fixed64 in span timestamp")
 			}
 			if num == 7 {
-				fields.startUnixNano = value
+				fields.StartTimeUnixNano = value
 			} else {
-				fields.endUnixNano = value
+				fields.EndTimeUnixNano = value
 			}
 			pos += n
 		case 9, 11, 13, 15: // attributes, events, links, status
 			if wireType != protowire.BytesType {
-				return spanFields{}, errors.New("wrong wire type for span message field")
+				return SpanFields{}, errors.New("wrong wire type for span message field")
 			}
 			_, n := protowire.ConsumeBytes(data[pos:])
 			if n < 0 {
-				return spanFields{}, errors.New("invalid bytes in span message field")
+				return SpanFields{}, errors.New("invalid bytes in span message field")
 			}
 			pos += n
 		case 10, 12, 14: // dropped_attributes_count, dropped_events_count, dropped_links_count
 			if wireType != protowire.VarintType {
-				return spanFields{}, errors.New("wrong wire type for span dropped count")
+				return SpanFields{}, errors.New("wrong wire type for span dropped count")
 			}
 			_, n := protowire.ConsumeVarint(data[pos:])
 			if n < 0 {
-				return spanFields{}, errors.New("invalid varint in span dropped count")
+				return SpanFields{}, errors.New("invalid varint in span dropped count")
 			}
 			pos += n
 		case 16: // flags
 			if wireType != protowire.Fixed32Type {
-				return spanFields{}, errors.New("wrong wire type for span flags")
+				return SpanFields{}, errors.New("wrong wire type for span flags")
 			}
 			_, n := protowire.ConsumeFixed32(data[pos:])
 			if n < 0 {
-				return spanFields{}, errors.New("invalid fixed32 in span flags")
+				return SpanFields{}, errors.New("invalid fixed32 in span flags")
 			}
 			pos += n
 		default:
 			n := skipField(data[pos:], num, wireType)
 			if n < 0 {
-				return spanFields{}, errors.New("failed to skip field in span")
+				return SpanFields{}, errors.New("failed to skip field in span")
 			}
 			pos += n
 		}
