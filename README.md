@@ -227,15 +227,15 @@ func (s Span) SpanID() ([8]byte, error)
 func (s Span) ParentSpanID() ([8]byte, error)
 func (s Span) Name() ([]byte, error)
 func (s Span) Kind() (int32, error)
+func (s Span) Fields() (SpanFields, error)
 func (s Span) StartTimeUnixNano() (uint64, error)
 func (s Span) EndTimeUnixNano() (uint64, error)
 func (s Span) AttributesSeq(yield func(KeyValue, error) bool)  // zero-alloc, range directly
 ```
 
-`Name`, `Kind` and the two timestamps share one schema-aware walk of the whole
-span, so those four can never disagree about whether a payload is valid. Each
-call runs that walk once. The identifier accessors scan first-match and stop,
-which is cheaper and identical on conformant OTLP. See
+`Fields` returns the name, kind and two timestamps in one schema-aware walk
+of the span. Each individual scalar accessor runs the same walk once. The
+identifier accessors stop at the first matching field. See
 [docs/BENCHMARKS.md](docs/BENCHMARKS.md) for the measured costs and
 [operations.md](operations.md) for where the two behaviors differ on malformed
 input.

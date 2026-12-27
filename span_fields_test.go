@@ -31,14 +31,13 @@ func pdataSpanFromWire(t *testing.T, span []byte) ptrace.Span {
 	return scopeSpans.Spans().At(0)
 }
 
-// spanScalarsOf reads the four accessors backed by parseSpanFields, asserting
-// they agree about validity. The shared walk makes disagreement impossible by
-// construction; this is the test that keeps it that way.
+// spanScalarsOf checks that the combined accessor and the scalar accessors
+// return the same values and errors.
 //
 // The identifier accessors are deliberately excluded: they scan first-match
 // and are not expected to agree with these on malformed input. See
 // TestSpanIdentifiers_FirstMatchDivergence.
-func spanScalarsOf(t *testing.T, s Span) (spanFields, error) {
+func spanScalarsOf(t *testing.T, s Span) (SpanFields, error) {
 	t.Helper()
 
 	name, nameErr := s.Name()
@@ -46,17 +45,21 @@ func spanScalarsOf(t *testing.T, s Span) (spanFields, error) {
 	start, startErr := s.StartTimeUnixNano()
 	end, endErr := s.EndTimeUnixNano()
 
-	for _, err := range []error{kindErr, startErr, endErr} {
-		require.Equal(t, nameErr == nil, err == nil,
-			"the four shared-walk accessors must agree about whether these bytes are valid")
+	fields, fieldsErr := s.Fields()
+	for _, err := range []error{nameErr, kindErr, startErr, endErr} {
+		if fieldsErr == nil {
+			require.NoError(t, err)
+		} else {
+			require.EqualError(t, err, fieldsErr.Error())
+		}
 	}
-
-	return spanFields{
-		name:          name,
-		kind:          kind,
-		startUnixNano: start,
-		endUnixNano:   end,
-	}, nameErr
+	require.Equal(t, SpanFields{
+		Name:              name,
+		Kind:              kind,
+		StartTimeUnixNano: start,
+		EndTimeUnixNano:   end,
+	}, fields)
+	return fields, fieldsErr
 }
 
 type spanIdentifiers struct {
@@ -144,8 +147,7 @@ var (
 	spanIDB  = []byte{8, 7, 6, 5, 4, 3, 2, 1}
 )
 
-// TestSpanFields_PdataParity is the differential gate: for every fixture, all
-// seven accessors must report exactly what pdata reports after a full
+// TestSpanFields_PdataParity compares accessor values with a full pdata
 // unmarshal of the same bytes.
 func TestSpanFields_PdataParity(t *testing.T) {
 	tests := []struct {
@@ -289,10 +291,10 @@ func TestSpanFields_PdataParity(t *testing.T) {
 			require.Equal(t, [16]byte(want.TraceID()), ids.traceID)
 			require.Equal(t, [8]byte(want.SpanID()), ids.spanID)
 			require.Equal(t, [8]byte(want.ParentSpanID()), ids.parentSpanID)
-			require.Equal(t, want.Name(), string(got.name))
-			require.Equal(t, int32(want.Kind()), got.kind)
-			require.Equal(t, uint64(want.StartTimestamp()), got.startUnixNano)
-			require.Equal(t, uint64(want.EndTimestamp()), got.endUnixNano)
+			require.Equal(t, want.Name(), string(got.Name))
+			require.Equal(t, int32(want.Kind()), got.Kind)
+			require.Equal(t, uint64(want.StartTimestamp()), got.StartTimeUnixNano)
+			require.Equal(t, uint64(want.EndTimestamp()), got.EndTimeUnixNano)
 		})
 	}
 }
@@ -301,14 +303,14 @@ func TestSpanFields_PdataParity(t *testing.T) {
 // pdata reports "" for both; the wire path reports nil for absent and a
 // non-nil zero-length slice for present-but-empty.
 func TestSpanName_AbsentVersusEmpty(t *testing.T) {
-	absent, err := Span(kindField(1)).Name()
+	absent, err := spanScalarsOf(t, Span(kindField(1)))
 	require.NoError(t, err)
-	require.Nil(t, absent)
+	require.Nil(t, absent.Name)
 
-	empty, err := Span(nameField("")).Name()
+	empty, err := spanScalarsOf(t, Span(slices.Concat(nameField("previous"), nameField(""))))
 	require.NoError(t, err)
-	require.NotNil(t, empty)
-	require.Empty(t, empty)
+	require.NotNil(t, empty.Name)
+	require.Empty(t, empty.Name)
 }
 
 // TestSpanIdentifiers_FirstMatchDivergence pins the deliberate difference
@@ -356,10 +358,8 @@ func TestSpanIdentifiers_FirstMatchDivergence(t *testing.T) {
 	})
 }
 
-// TestSpanFields_MalformedParity keeps the seven accessors from drifting
-// apart: every malformed span fails all of them, and pdata rejects the same
-// bytes. It is the guard for the accessor-divergence risk in operations.md, so
-// it covers the whole known Span schema rather than only the new fields.
+// TestSpanFields_MalformedParity checks that the combined accessor, the
+// individual scalar accessors and pdata reject malformed Span fields.
 func TestSpanFields_MalformedParity(t *testing.T) {
 	tests := []struct {
 		name string
@@ -496,8 +496,9 @@ func TestSpanFields_TrailingCorruption(t *testing.T) {
 		[]byte{0x4a, 0x08, 0x01}, // attributes, length 8, only one byte present
 	)
 
-	_, err := spanScalarsOf(t, Span(span))
+	fields, err := spanScalarsOf(t, Span(span))
 	require.Error(t, err)
+	require.Equal(t, SpanFields{}, fields)
 
 	_, pdataErr := (&ptrace.ProtoUnmarshaler{}).UnmarshalTraces(exportTracesWithSpan(span))
 	require.Error(t, pdataErr)
@@ -598,17 +599,21 @@ func TestSpanFields_PdataDivergence(t *testing.T) {
 // value: the result aliases the caller's buffer with a clamped capacity, and
 // reading it allocates nothing.
 func TestSpanName_ViewAndAllocationContract(t *testing.T) {
-	span := Span(slices.Concat(idField(1, traceIDA), nameField("GET /orders")))
+	span := Span(slices.Concat(idField(1, traceIDA), nameField("GET /orders"), kindField(1)))
 
 	name, err := span.Name()
 	require.NoError(t, err)
+	fields, err := span.Fields()
+	require.NoError(t, err)
 	require.Equal(t, len(name), cap(name), "capacity must be clamped so a caller's append reallocates")
+	require.Equal(t, len(fields.Name), cap(fields.Name))
 
 	// A copy would keep the old byte.
 	index := bytes.Index(span, []byte("GET /orders"))
 	require.GreaterOrEqual(t, index, 0)
 	span[index] = 'P'
 	require.Equal(t, []byte("PET /orders"), name)
+	require.Equal(t, []byte("PET /orders"), fields.Name)
 }
 
 // TestSpanFields_ZeroAllocation is a hard gate: every accessor reads out of a
@@ -626,6 +631,7 @@ func TestSpanFields_ZeroAllocation(t *testing.T) {
 	))
 
 	accessors := map[string]func() error{
+		"Fields":            func() error { _, err := span.Fields(); return err },
 		"TraceID":           func() error { _, err := span.TraceID(); return err },
 		"SpanID":            func() error { _, err := span.SpanID(); return err },
 		"ParentSpanID":      func() error { _, err := span.ParentSpanID(); return err },

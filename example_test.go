@@ -456,10 +456,10 @@ func hashBytes(data []byte) uint64 {
 	return h.Sum64()
 }
 
-// ExampleSpan_Kind finds slow internal spans without unmarshaling the request,
+// ExampleSpan_Fields finds slow internal spans without unmarshaling the request,
 // the shape overstory's internal-spans detector needs: filter on kind, then
 // read the name and the timestamps that give the duration.
-func ExampleSpan_Kind() {
+func ExampleSpan_Fields() {
 	traces := ptrace.NewTraces()
 	spans := traces.ResourceSpans().AppendEmpty().ScopeSpans().AppendEmpty().Spans()
 
@@ -519,31 +519,16 @@ func ExampleSpan_Kind() {
 	// orders.validate 0.40ms
 }
 
-// printInternalSpanDuration reads kind first: each scalar accessor walks the
-// whole span, so the filter runs before the fields only it needs.
 func printInternalSpanDuration(span otlpwire.Span) error {
-	kind, err := span.Kind()
+	fields, err := span.Fields()
 	if err != nil {
 		return err
 	}
-	if kind != int32(ptrace.SpanKindInternal) {
+	if fields.Kind != int32(ptrace.SpanKindInternal) {
 		return nil
 	}
-
-	name, err := span.Name()
-	if err != nil {
-		return err
-	}
-	start, err := span.StartTimeUnixNano()
-	if err != nil {
-		return err
-	}
-	end, err := span.EndTimeUnixNano()
-	if err != nil {
-		return err
-	}
-	if end > start {
-		fmt.Printf("%s %.2fms\n", name, float64(end-start)/1e6)
+	if fields.EndTimeUnixNano > fields.StartTimeUnixNano {
+		fmt.Printf("%s %.2fms\n", fields.Name, float64(fields.EndTimeUnixNano-fields.StartTimeUnixNano)/1e6)
 	}
 	return nil
 }
